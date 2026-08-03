@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tuxdi - Dashboard de Horas y Capacidad</title>
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="header-left">
+                <div class="logo-container">
+                    <div class="logo-icon">
+                        <i data-lucide="clock"></i>
+                    </div>
+                    <div class="logo-text">
+                        <h1>Tuxdi</h1>
+                        <span>Time Tracker & Resource Planner</span>
+                    </div>
+                </div>
+                <div class="sheet-info-badge" id="sheet-info">
+                    <span class="period" id="display-period">Cargando...</span>
+                    <span class="days-left" id="display-days-left">...</span>
+                </div>
+            </div>
+            
+            <div class="header-right">
+                <div class="connection-panel">
+                    <div class="url-input-container">
+                        <i data-lucide="link" class="input-icon"></i>
+                        <input type="text" id="sheet-url-input" placeholder="Google Sheets URL" value="https://docs.google.com/spreadsheets/d/14sMD0uN9_ahiGUa-CVw56Ns7jgM1Y0gbHEoO5hwGUtM/edit?usp=sharing">
+                    </div>
+                    <button id="btn-sync" class="btn btn-primary" title="Sincronizar planilla">
+                        <i data-lucide="refresh-cw" id="sync-icon"></i>
+                        <span>Sincronizar</span>
+                    </button>
+                    <div class="file-upload-wrapper">
+                        <label for="file-upload" class="btn btn-secondary" title="Subir CSV local">
+                            <i data-lucide="upload"></i>
+                            <span>Cargar CSV</span>
+                        </label>
+                        <input type="file" id="file-upload" accept=".csv" style="display: none;">
+                    </div>
+                    <div class="status-indicator live" id="connection-status">
+                        <span class="dot"></span>
+                        <span class="status-text">En Vivo</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- FILTROS RAPIDOS -->
+        <section class="filters-bar">
+            <div class="filter-group">
+                <label for="filter-client"><i data-lucide="briefcase"></i> Cliente</label>
+                <select id="filter-client">
+                    <option value="all">Todos los Clientes</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="filter-type"><i data-lucide="tag"></i> Tipo</label>
+                <select id="filter-type">
+                    <option value="all">Todos los Tipos (STF, E2E, Interno)</option>
+                    <option value="STF">STF</option>
+                    <option value="E2E">E2E</option>
+                    <option value="Interno">Interno</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="filter-state"><i data-lucide="activity"></i> Estado</label>
+                <select id="filter-state">
+                    <option value="all">Todos los Estados</option>
+                    <option value="Ready">Ready</option>
+                </select>
+            </div>
+            <div class="filter-group reset-filter-group">
+                <button id="btn-clear-filters" class="btn-text">
+                    <i data-lucide="x"></i> Limpiar Filtros
+                </button>
+            </div>
+        </section>
+
+        <!-- KPI CARDS -->
+        <main class="dashboard-content">
+            <div class="kpi-grid">
+                <!-- Card 1 -->
+                <div class="kpi-card glass">
+                    <div class="kpi-icon-wrapper text-primary">
+                        <i data-lucide="award"></i>
+                    </div>
+                    <div class="kpi-info">
+                        <span class="kpi-label">Horas Aprobadas</span>
+                        <h3 class="kpi-value" id="kpi-approved">0 <span class="unit">h</span></h3>
+                        <span class="kpi-subtext" id="kpi-approved-sub">Presupuesto mensual aprobado</span>
+                    </div>
+                </div>
+                <!-- Card 2 -->
+                <div class="kpi-card glass">
+                    <div class="kpi-icon-wrapper text-success">
+                        <i data-lucide="check-circle-2"></i>
+                    </div>
+                    <div class="kpi-info">
+                        <span class="kpi-label">Horas Asignadas</span>
+                        <h3 class="kpi-value" id="kpi-assigned">0 <span class="unit">h</span></h3>
+                        <span class="kpi-subtext" id="kpi-assigned-sub">Distribuidas en el equipo</span>
+                    </div>
+                </div>
+                <!-- Card 3 -->
+                <div class="kpi-card glass" id="kpi-unassigned-card">
+                    <div class="kpi-icon-wrapper text-warning">
+                        <i data-lucide="alert-circle"></i>
+                    </div>
+                    <div class="kpi-info">
+                        <span class="kpi-label">Horas Sin Asignar</span>
+                        <h3 class="kpi-value" id="kpi-unassigned">0 <span class="unit">h</span></h3>
+                        <span class="kpi-subtext" id="kpi-unassigned-sub">Por asignar a personas</span>
+                    </div>
+                </div>
+                <!-- Card 4 -->
+                <div class="kpi-card glass">
+                    <div class="kpi-icon-wrapper text-info">
+                        <i data-lucide="users"></i>
+                    </div>
+                    <div class="kpi-info">
+                        <span class="kpi-label">Ocupación Equipo</span>
+                        <h3 class="kpi-value" id="kpi-occupancy">0%</h3>
+                        <div class="kpi-progress-bar">
+                            <div class="progress-fill text-info-bg" id="kpi-occupancy-fill" style="width: 0%"></div>
+                        </div>
+                        <span class="kpi-subtext" id="kpi-occupancy-sub">Capacidad total asignada</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CHARTS GRID -->
+            <div class="charts-grid">
+                <!-- Chart 1: Proyectos Aprobado vs Asignado -->
+                <div class="chart-card glass">
+                    <div class="chart-header">
+                        <h3><i data-lucide="bar-chart-3"></i> Horas por Proyecto: Aprobado vs Asignado</h3>
+                        <p class="chart-desc">Compara el presupuesto aprobado contra las horas asignadas para identificar desvíos.</p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="projectHoursChart"></canvas>
+                    </div>
+                </div>
+                <!-- Chart 2: Ocupación por Área -->
+                <div class="chart-card glass">
+                    <div class="chart-header">
+                        <h3><i data-lucide="pie-chart"></i> Ocupación por Área / Equipo</h3>
+                        <p class="chart-desc">Porcentaje de capacidad ocupada en cada especialidad del equipo.</p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="areaOccupancyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DETAILS GRID -->
+            <div class="details-grid">
+                
+                <!-- TEAM WORKLOAD TABLE -->
+                <div class="detail-card glass large-card">
+                    <div class="detail-card-header">
+                        <div class="header-title">
+                            <h3><i data-lucide="user-check"></i> Estado de Carga del Equipo</h3>
+                            <p class="card-desc">Capacidad individual, horas asignadas y disponibilidad (horas libres).</p>
+                        </div>
+                        <div class="header-actions">
+                            <div class="btn-group" id="area-filters">
+                                <button class="btn-sm active" data-area="all">Todos</button>
+                                <button class="btn-sm" data-area="Diseño">Diseño</button>
+                                <button class="btn-sm" data-area="React">React</button>
+                                <button class="btn-sm" data-area="Angular">Angular</button>
+                                <button class="btn-sm" data-area="PM">PM</button>
+                                <button class="btn-sm" data-area="QA">QA</button>
+                                <button class="btn-sm" data-area="Infra">Infra</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table class="detail-table" id="team-table">
+                            <thead>
+                                <tr>
+                                    <th>Colaborador</th>
+                                    <th>Área</th>
+                                    <th>Capacidad Total</th>
+                                    <th>Horas Asignadas</th>
+                                    <th>Uso de Capacidad</th>
+                                    <th>Horas Libres</th>
+                                    <th>Proyectos Asignados</th>
+                                </tr>
+                            </thead>
+                            <tbody id="team-table-body">
+                                <!-- JS inserts rows here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ASSIGNMENT ASSISTANT & ALERTS -->
+                <div class="detail-card glass side-card">
+                    <div class="detail-card-header">
+                        <div class="header-title">
+                            <h3><i data-lucide="sparkles"></i> Asistente de Asignación</h3>
+                            <p class="card-desc">Identifica proyectos con horas sin asignar y encuentra colaboradores con disponibilidad.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="assistant-content">
+                        <!-- Alert Box if everything is ok -->
+                        <div id="assistant-summary-alert" class="alert-box info-alert">
+                            <i data-lucide="info"></i>
+                            <span id="assistant-summary-text">Cargando datos...</span>
+                        </div>
+
+                        <!-- Unassigned Projects List -->
+                        <div class="assistant-section">
+                            <h4>Proyectos con horas pendientes de asignar</h4>
+                            <div class="unassigned-projects-list" id="unassigned-projects-list">
+                                <!-- List populated by JS -->
+                            </div>
+                        </div>
+
+                        <!-- Suggestion Box (Interactive when project clicked) -->
+                        <div class="assistant-section suggestion-box-container hidden" id="suggestion-box">
+                            <div class="suggestion-header">
+                                <h4>Sugerencias para: <span id="suggest-project-name" class="highlight">Proyecto</span></h4>
+                                <span class="hours-needed badge warning" id="suggest-hours-needed">+0h</span>
+                            </div>
+                            <p class="suggestion-desc">Colaboradores con capacidad disponible en las áreas necesarias:</p>
+                            <div class="suggestions-list" id="suggestions-list">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+        
+        <!-- FOOTER -->
+        <footer class="app-footer-bar">
+            <p>Tuxdi Dashboard &copy; 2026 - Conectado a la planilla de horas en vivo.</p>
+            <p class="last-updated" id="last-updated">Última actualización: --:--</p>
+        </footer>
+
+    </div>
+    <!-- Core App Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
